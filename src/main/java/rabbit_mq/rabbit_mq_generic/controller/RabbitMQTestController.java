@@ -1,17 +1,20 @@
 package rabbit_mq.rabbit_mq_generic.controller;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
-import rabbitMQ.rabbit_MQ.producer.MessageProducer;
+import rabbit_mq.rabbit_mq_generic.entity.UserCredential;
+import rabbit_mq.rabbit_mq_generic.producer.GenericMessageProducer;
 
 @Controller
 public class RabbitMQTestController {
 
-    private final MessageProducer producer;
+    private final GenericMessageProducer producer;
 
-    public RabbitMQTestController(MessageProducer producer) {
+    public RabbitMQTestController(GenericMessageProducer producer) {
         this.producer = producer;
     }
+
 
     // Serve HTML page
     @GetMapping("/")
@@ -19,10 +22,13 @@ public class RabbitMQTestController {
         return "message";
     }
 
-    @PostMapping("/send")
+
+
+    @PostMapping("/send/user")
     @ResponseBody
-    public String sendMessage(@RequestBody String message) {
-        producer.sendMessage(message);
-        return "message";
+    public ResponseEntity<String> sendUser(@RequestBody UserCredential user) {
+        producer.send(user); // ✅ Auto-sends as type "User"
+        return ResponseEntity.ok("User sent!");
     }
+
 }

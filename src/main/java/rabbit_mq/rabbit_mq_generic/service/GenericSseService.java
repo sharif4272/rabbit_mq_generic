@@ -13,7 +13,6 @@ import java.util.List;
 @Component
 public class GenericSseService {
     private final List<SseEmitter> emitters = new ArrayList<>();
-    private final List<String> messageHistory = new ArrayList<>();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public SseEmitter createEmitter() {
@@ -21,17 +20,6 @@ public class GenericSseService {
 
         synchronized (emitters) {
             emitters.add(emitter);
-        }
-
-        // Replay past messages
-        synchronized (messageHistory) {
-            for (String msg : messageHistory) {
-                try {
-                    emitter.send(msg);
-                } catch (IOException e) {
-                    removeEmitter(emitter);
-                }
-            }
         }
 
         emitter.onCompletion(() -> removeEmitter(emitter));
@@ -42,9 +30,6 @@ public class GenericSseService {
     public void broadcast(GenericMessage<?> message) {
         try {
             String json = objectMapper.writeValueAsString(message);
-            synchronized (messageHistory) {
-                messageHistory.add(json);
-            }
             synchronized (emitters) {
                 emitters.forEach(emitter -> {
                     try {
