@@ -1,5 +1,6 @@
 package rabbit_mq.rabbit_mq_generic.controller;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import rabbit_mq.rabbit_mq_generic.entity.UserCredential;
@@ -19,12 +20,12 @@ public class UserController {
     }
 
     @PostMapping(value = "/save-user")
-    public String createUser(@RequestBody UserCredential user) {
+    public ResponseEntity<String> createUser(@RequestBody UserCredential user) {
         try {
             userService.createUser(user);
-            return "User created";
+            return ResponseEntity.ok().build(); // 200 OK, no body
         } catch (Exception e) {
-            return "Error: " + e.getMessage();
+            return ResponseEntity.badRequest().body("Error: " + e.getMessage());
         }
     }
 

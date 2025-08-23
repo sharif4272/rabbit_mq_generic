@@ -19,7 +19,7 @@ public class RabbitMQTestController {
     // Serve HTML page
     @GetMapping("/")
     public String index() {
-        return "message";
+        return "userInfo/userInfo";
     }
 
 

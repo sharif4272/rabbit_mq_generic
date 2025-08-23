@@ -1,0 +1,242 @@
+<!-- src/main/resources/static/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Real-Time User Dashboard</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .form-control:focus {
+            border-color: #6a11cb;
+            box-shadow: 0 0 0 0.25rem rgba(106, 17, 203, 0.25);
+        }
+
+        .btn-primary {
+            background: linear-gradient(to right, #6a11cb, #2575fc);
+            border: none;
+            font-weight: 500;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(to right, #5a0fb0, #1d67d8);
+        }
+
+        .user-item {
+            animation: fadeInUp 0.6s ease forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-new {
+            background-color: #d1ecf1;
+            border-left: 5px solid #17a2b8;
+            animation: pulse 1s ease infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.8;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+
+        h1, h2, h3 {
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .text-primary-light {
+            color: #6a11cb !important;
+        }
+
+        .container {
+            max-width: 960px;
+            padding-top: 40px;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="container">
+        <!-- Header -->
+        <div class="text-center mb-5">
+            <h1><i class="fas fa-bolt text-warning"></i> Real-Time User Dashboard</h1>
+            <p class="text-white-50">Powered by Spring Boot + RabbitMQ + SSE</p>
+        </div>
+
+        <!-- Create User Card -->
+        <div class="card mb-5 bg-white">
+            <div class="card-body p-5">
+                <h3 class="mb-4"><i class="fas fa-user-plus me-2"></i>Create New User</h3>
+                <form @submit.prevent="createUser">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <input
+                                    v-model="newUser.name"
+                                    type="text"
+                                    class="form-control form-control-lg"
+                                    placeholder="Full Name"
+                                    required
+                            />
+                        </div>
+                        <div class="col-md-6">
+                            <input
+                                    v-model="newUser.email"
+                                    type="email"
+                                    class="form-control form-control-lg"
+                                    placeholder="Email Address"
+                                    required
+                            />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg mt-4 w-100">
+                        <i class="fas fa-paper-plane me-2"></i>Send to RabbitMQ
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Live Users List -->
+        <h2 class="text-white mb-3"><i class="fas fa-users me-2"></i>Live Users</h2>
+        <ul class="list-unstyled">
+            <li v-for="(user, index) in users" :key="index" class="mb-3 user-item">
+                <div class="card bg-white alert-new">
+                    <div class="card-body d-flex justify-content-between align-items-center p-4">
+                        <div>
+                            <h5 class="mb-1">{{ user.name }}</h5>
+                            <small class="text-muted">{{ user.email }}</small>
+                        </div>
+                        <span class="badge bg-primary rounded-pill px-3 py-2">
+                <i class="fas fa-bullseye me-1"></i> Joined
+              </span>
+                    </div>
+                </div>
+            </li>
+        </ul>
+
+        <!-- Empty State -->
+        <div v-if="users.length === 0" class="text-center text-white-50 mt-5">
+            <i class="fas fa-inbox fa-3x mb-3"></i>
+            <p>No users yet. Add one above!</p>
+        </div>
+    </div>
+</div>
+
+<!-- Vue.js 3 (CDN) -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+<!-- Bootstrap 5 JS (optional, for future use) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const {createApp, ref, nextTick} = Vue;
+
+    createApp({
+        setup() {
+            const users = ref([]);
+            const newUser = ref({name: '', email: ''});
+
+            // SSE Connection
+            const eventSource = new EventSource('/api/users/stream');
+            eventSource.onmessage = function (event) {
+                const msg = JSON.parse(event.data);
+                if (msg.type === "User_Information" && msg.payload) {
+                    users.value.unshift(msg.payload); // Add to top
+                    // Trigger animation reflow
+                    nextTick(() => {
+                        const items = document.querySelectorAll('.user-item');
+                        items.forEach(el => {
+                            el.style.animationDelay = '0.1s';
+                        });
+                    });
+                }
+            };
+
+            eventSource.onerror = function () {
+                console.warn("SSE connection lost");
+            };
+
+            // Create User
+            const createUser = () => {
+                fetch('/api/users/save-user', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newUser.value)
+                })
+                    .then(res => {
+                        if (res.ok) {
+                            // Success: reset form
+                            newUser.value = { name: '', email: '' };
+                        } else {
+                            // Read error from server and show
+                            return res.text().then(text => {
+                                alert("Error: " + text);
+                                throw new Error(text); // Propagate to .catch
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        console.error("Network or server error:", err);
+                        alert("Failed to send user. Check console for details.");
+                    });
+            };
+
+            return {
+                users,
+                newUser,
+                createUser
+            };
+        }
+    }).mount('#app');
+</script>
+
+</body>
+</html>
