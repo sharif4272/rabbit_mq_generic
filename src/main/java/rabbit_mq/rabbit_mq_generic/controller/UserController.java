@@ -29,7 +29,9 @@ public class UserController {
             userService.createUser(user);
             return ResponseEntity.ok().build(); // 200 OK, no body
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Error: " + e.getMessage());
+            return ResponseEntity
+                    .badRequest()
+                    .body("DB Connection Failed that's Why Rollback. Please Check Your Connectivity !");
         }
     }
 

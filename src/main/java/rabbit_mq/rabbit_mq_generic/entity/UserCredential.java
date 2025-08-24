@@ -9,7 +9,7 @@ import rabbit_mq.rabbit_mq_generic.customAnnotation.MessageType;
 public class UserCredential {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String name;
