@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import rabbit_mq.rabbit_mq_generic.entity.UserCredential;
 import rabbit_mq.rabbit_mq_generic.service.GenericSseService;
+import rabbit_mq.rabbit_mq_generic.service.MessageLogService;
 import rabbit_mq.rabbit_mq_generic.service.UserService;
 
 @RestController
@@ -13,10 +14,13 @@ public class UserController {
 
     private final UserService userService;
     private final GenericSseService genericSseService;
+    private final MessageLogService messageLogService;
 
-    public UserController(UserService userService, GenericSseService genericSseService) {
+
+    public UserController(UserService userService, GenericSseService genericSseService, MessageLogService messageLogService) {
         this.userService = userService;
         this.genericSseService = genericSseService;
+        this.messageLogService = messageLogService;
     }
 
     @PostMapping(value = "/save-user")
@@ -27,6 +31,17 @@ public class UserController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Error: " + e.getMessage());
         }
+    }
+
+    @GetMapping(value = "/current_month_data")
+    public Iterable<?> getMessages() {
+        return messageLogService.getCurrentMonthMessages();
+    }
+
+    @DeleteMapping("/{id}")
+    public String deleteMessage(@PathVariable Long id) {
+        messageLogService.deleteUserMessage(id);
+        return "Deleted";
     }
 
     @GetMapping("/stream")

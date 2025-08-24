@@ -13,7 +13,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 @Component
 public class GenericSseService {
-    private final List<SseEmitter> emitters = new ArrayList<>();
+    // ✅ Thread-safe list for concurrent access
+    private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
     private final List<String> messageHistory = new CopyOnWriteArrayList<>(); // Keep last N messages
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -23,15 +24,25 @@ public class GenericSseService {
     public SseEmitter createEmitter() {
         SseEmitter emitter = new SseEmitter(Long.MAX_VALUE);
         emitters.add(emitter);
-        synchronized (messageHistory) {
-            messageHistory.forEach(msg -> {
-                try {
-                    emitter.send(msg);
-                } catch (IOException e) {
-                    removeEmitter(emitter);
-                }
-            });
-        }
+
+        // ✅ Send past messages
+        messageHistory.forEach(json -> {
+            try {
+                emitter.send(json);
+            } catch (IOException e) {
+                removeEmitter(emitter);
+            }
+        });
+
+//        synchronized (messageHistory) {
+//            messageHistory.forEach(msg -> {
+//                try {
+//                    emitter.send(msg);
+//                } catch (IOException e) {
+//                    removeEmitter(emitter);
+//                }
+//            });
+//        }
 
         emitter.onCompletion(() -> removeEmitter(emitter));
         emitter.onTimeout(() -> removeEmitter(emitter));
@@ -43,18 +54,26 @@ public class GenericSseService {
         try {
             String json = objectMapper.writeValueAsString(message);
 
-            // Save to history
-            synchronized (messageHistory) {
-                messageHistory.add(json);
-                // Keep only last N
-                while (messageHistory.size() > HISTORY_SIZE) {
-                    messageHistory.remove(0);
-                }
+            // ✅ Add to history
+            messageHistory.add(json);
+            // Trim oldest if over limit
+            while (messageHistory.size() > HISTORY_SIZE) {
+                messageHistory.remove(0);
             }
 
-            // Send to all active emitters
-            emitters.removeIf(emitter -> !isEmitterActive(emitter)); // Clean dead ones
+//            // Save to history
+//            synchronized (messageHistory) {
+//                messageHistory.add(json);
+//                // Keep only last N
+//                while (messageHistory.size() > HISTORY_SIZE) {
+//                    messageHistory.remove(0);
+//                }
+//            }
 
+            // ✅ Remove dead emitters before sending
+            emitters.removeIf(emitter -> !isConnected(emitter));
+
+            // ✅ Send to all active clients
             emitters.forEach(emitter -> {
                 try {
                     emitter.send(json);
@@ -64,13 +83,17 @@ public class GenericSseService {
                 }
             });
 
+
         } catch (JsonProcessingException e) {
             e.printStackTrace();
         }
     }
-    private boolean isEmitterActive(SseEmitter emitter) {
+    /**
+     * Test if emitter is still connected
+     */
+    private boolean isConnected(SseEmitter emitter) {
         try {
-            // Try sending empty comment to test connection
+            // Send a comment event to test connection
             emitter.send(SseEmitter.event().comment(""));
             return true;
         } catch (IOException e) {
@@ -78,10 +101,19 @@ public class GenericSseService {
         }
     }
 
-
+    /**
+     * Safely remove emitter from list
+     */
     private void removeEmitter(SseEmitter emitter) {
-        synchronized (emitters) {
-            emitters.remove(emitter);
+        if (emitters.remove(emitter)) {
+            System.out.println("🗑️ SSE Emitter removed. Active clients: " + emitters.size());
         }
     }
+
+
+//    private void removeEmitter(SseEmitter emitter) {
+//        synchronized (emitters) {
+//            emitters.remove(emitter);
+//        }
+//    }
 }
