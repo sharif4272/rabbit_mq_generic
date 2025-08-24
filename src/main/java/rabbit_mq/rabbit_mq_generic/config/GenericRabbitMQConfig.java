@@ -15,12 +15,15 @@ public class GenericRabbitMQConfig {
 
     @Bean
     public Queue queue() {
-        return new Queue(QUEUE, false);
+        return new Queue(QUEUE, true);
     }
 
     @Bean
     public DirectExchange exchange() {
-        return new DirectExchange(EXCHANGE);
+//        return new DirectExchange(EXCHANGE);
+        return ExchangeBuilder.directExchange(EXCHANGE)
+                .durable(true)
+                .build();
     }
 
     @Bean
